@@ -12,6 +12,10 @@
     <script src="https://unpkg.com/lucide@latest"></script>
 
     <style>
+        :root {
+            --theme-color: #22c55e; /* Default Green */
+        }
+
         body {
             font-family: 'Inter', sans-serif;
             background-color: #09090b; /* Very Dark Zinc */
@@ -67,9 +71,29 @@
             -webkit-appearance: none; 
             margin: 0; 
         }
+
+        /* Color Picker Reset */
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            overflow: hidden;
+            border-radius: 50%;
+            background: none;
+            cursor: pointer;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: 2px solid #3f3f46; /* zinc-700 */
+            border-radius: 50%;
+        }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col items-center justify-center relative selection:bg-green-500 selection:text-white">
+<body class="h-screen w-screen flex flex-col items-center justify-center relative selection:bg-zinc-700 selection:text-white">
 
     <!-- Timer Display Container -->
     <div class="relative flex items-center justify-center">
@@ -126,16 +150,16 @@
             
             <!-- Custom Input -->
             <div class="flex items-center gap-1 border-r border-zinc-700 pr-4 mr-1">
-                <input id="custom-min" type="number" placeholder="分" min="0" max="999" class="w-10 bg-transparent text-center border-b border-zinc-600 focus:border-green-500 outline-none text-white text-lg font-mono placeholder-zinc-600">
+                <input id="custom-min" type="number" placeholder="分" min="0" max="999" class="w-10 bg-transparent text-center border-b border-zinc-600 outline-none text-white text-lg font-mono placeholder-zinc-600 transition-colors" style="border-color: #52525b;">
                 <span class="text-zinc-500 pb-1">:</span>
-                <input id="custom-sec" type="number" placeholder="秒" min="0" max="59" class="w-10 bg-transparent text-center border-b border-zinc-600 focus:border-green-500 outline-none text-white text-lg font-mono placeholder-zinc-600">
+                <input id="custom-sec" type="number" placeholder="秒" min="0" max="59" class="w-10 bg-transparent text-center border-b border-zinc-600 outline-none text-white text-lg font-mono placeholder-zinc-600 transition-colors" style="border-color: #52525b;">
                 <button onclick="setCustomTimer()" class="text-zinc-400 hover:text-white transition ml-1">
                     <i data-lucide="check" class="w-5 h-5"></i>
                 </button>
             </div>
 
             <!-- Play/Pause -->
-            <button id="toggle-btn" onclick="toggleTimer()" class="w-12 h-12 flex items-center justify-center bg-green-600 hover:bg-green-500 text-white rounded-full transition shadow-lg shadow-green-500/20 active:scale-95">
+            <button id="toggle-btn" onclick="toggleTimer()" class="w-12 h-12 flex items-center justify-center text-white rounded-full transition shadow-lg active:scale-95" style="background-color: var(--theme-color); box-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.2);">
                 <i data-lucide="play" class="w-6 h-6 ml-1"></i>
             </button>
 
@@ -147,6 +171,11 @@
             <!-- Settings / Fullscreen -->
              <div class="h-6 w-px bg-zinc-700 mx-1"></div>
             
+             <!-- Color Picker -->
+             <div class="relative flex items-center justify-center" title="カラー変更">
+                <input type="color" id="theme-color-picker" value="#22c55e" onchange="updateTheme(this.value)" oninput="updateTheme(this.value)">
+             </div>
+
             <button onclick="toggleFullscreen()" class="w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition" title="フルスクリーン">
                 <i data-lucide="maximize" class="w-5 h-5"></i>
             </button>
@@ -164,6 +193,9 @@
         let timerInterval = null;
         let isRunning = false;
         let initialTime = totalTime;
+        
+        // Theme State
+        let currentThemeColor = '#22c55e';
 
         // Elements
         const timerDisplay = document.getElementById('timer-display');
@@ -176,6 +208,41 @@
         // Setup SVG Ring
         progressRing.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
         progressRing.style.strokeDashoffset = 0;
+
+        // Theme Logic
+        function updateTheme(color) {
+            currentThemeColor = color;
+            document.documentElement.style.setProperty('--theme-color', color);
+            
+            // Update inputs focus color (simulated by border color change on focus)
+            const inputs = [customMinInput, customSecInput];
+            inputs.forEach(input => {
+                input.onfocus = () => input.style.borderColor = currentThemeColor;
+                input.onblur = () => input.style.borderColor = '#52525b'; // zinc-600
+                if(document.activeElement === input) {
+                    input.style.borderColor = currentThemeColor;
+                }
+            });
+
+            // Update toggle button shadow color
+            if (!isRunning) {
+                // Convert hex to rgb for shadow opacity
+                const r = parseInt(color.substr(1,2), 16);
+                const g = parseInt(color.substr(3,2), 16);
+                const b = parseInt(color.substr(5,2), 16);
+                toggleBtn.style.boxShadow = `0 10px 15px -3px rgba(${r}, ${g}, ${b}, 0.3)`;
+                toggleBtn.style.backgroundColor = currentThemeColor;
+            }
+
+            // Update Display to reflect new color immediately if in "normal" range
+            updateDisplay();
+        }
+
+        // Initialize Input Focus handlers
+        [customMinInput, customSecInput].forEach(input => {
+            input.onfocus = () => input.style.borderColor = currentThemeColor;
+            input.onblur = () => input.style.borderColor = '#52525b';
+        });
 
         // Formatting Time (MM:SS or HH:MM:SS if needed, kept simple MM:SS for now)
         function formatTime(seconds) {
@@ -204,14 +271,17 @@
                 statusText.textContent = "TIME'S UP";
                 statusText.classList.remove('opacity-0');
                 statusText.classList.add('text-red-500');
+                timerDisplay.style.color = ''; // Reset inline style if any
             } else if (timeLeft <= 60 && timeLeft > 0) {
                  progressRing.style.stroke = '#f59e0b'; // Amber/Orange
                  timerDisplay.classList.remove('text-red-500', 'blink');
                  statusText.classList.add('opacity-0');
+                 timerDisplay.style.color = ''; // Reset inline style if any
             } else {
-                progressRing.style.stroke = '#22c55e'; // Green
+                progressRing.style.stroke = currentThemeColor; // Use Custom Theme Color
                 timerDisplay.classList.remove('text-red-500', 'blink');
                 statusText.classList.add('opacity-0');
+                timerDisplay.style.color = ''; 
             }
         }
 
@@ -274,7 +344,7 @@
             timeLeft = initialTime;
             statusText.classList.add('opacity-0');
             timerDisplay.classList.remove('text-red-500', 'blink');
-            progressRing.style.stroke = '#22c55e'; // Green
+            progressRing.style.stroke = currentThemeColor;
             updateDisplay();
         }
 
@@ -317,11 +387,20 @@
             lucide.createIcons();
             
             if (isRunning) {
-                toggleBtn.classList.remove('bg-green-600', 'hover:bg-green-500');
-                toggleBtn.classList.add('bg-zinc-700', 'hover:bg-zinc-600');
+                // Running state: Dark background
+                toggleBtn.style.backgroundColor = '#3f3f46'; // zinc-700
+                toggleBtn.classList.add('hover:bg-zinc-600');
+                toggleBtn.style.boxShadow = 'none';
             } else {
-                toggleBtn.classList.add('bg-green-600', 'hover:bg-green-500');
-                toggleBtn.classList.remove('bg-zinc-700', 'hover:bg-zinc-600');
+                // Paused/Stopped state: Theme Color background
+                toggleBtn.style.backgroundColor = currentThemeColor;
+                toggleBtn.classList.remove('hover:bg-zinc-600');
+                
+                // Add colored shadow
+                const r = parseInt(currentThemeColor.substr(1,2), 16);
+                const g = parseInt(currentThemeColor.substr(3,2), 16);
+                const b = parseInt(currentThemeColor.substr(5,2), 16);
+                toggleBtn.style.boxShadow = `0 10px 15px -3px rgba(${r}, ${g}, ${b}, 0.3)`;
             }
         }
 
