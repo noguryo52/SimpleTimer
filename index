@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presentation Timer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b; /* Very Dark Zinc */
+            color: #fafafa;
+            overflow: hidden; /* Prevent scrollbars */
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Controls visibility transition */
+        #controls-wrapper {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        body.idle #controls-wrapper {
+            opacity: 0;
+            transform: translateY(20px);
+            pointer-events: none;
+        }
+
+        /* Timer Ring Animation */
+        .timer-ring-circle {
+            transition: stroke-dashoffset 0.1s linear, stroke 0.3s ease;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        .blink {
+            animation: blink-animation 1s steps(2, start) infinite;
+        }
+
+        @keyframes blink-animation {
+            to {
+                visibility: hidden;
+            }
+        }
+
+        /* Custom scrollbar for presets if needed */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative selection:bg-green-500 selection:text-white">
+
+    <!-- Timer Display Container -->
+    <div class="relative flex items-center justify-center">
+        <!-- SVG Progress Ring -->
+        <svg class="w-[80vmin] h-[80vmin] max-w-[600px] max-h-[600px]" viewBox="0 0 100 100">
+            <!-- Background Circle -->
+            <circle 
+                cx="50" cy="50" r="45" 
+                fill="none" 
+                stroke="#27272a" 
+                stroke-width="2"
+            />
+            <!-- Progress Circle -->
+            <circle 
+                id="progress-ring"
+                class="timer-ring-circle"
+                cx="50" cy="50" r="45" 
+                fill="none" 
+                stroke="#22c55e" 
+                stroke-width="4"
+                stroke-linecap="round"
+                stroke-dasharray="283" 
+                stroke-dashoffset="0"
+            />
+        </svg>
+
+        <!-- Time Text -->
+        <div class="absolute inset-0 flex flex-col items-center justify-center z-10">
+            <div id="timer-display" class="font-mono text-[18vmin] md:text-[8rem] font-bold tracking-tight leading-none tabular-nums">
+                05:00
+            </div>
+            <div id="status-text" class="mt-4 text-zinc-500 text-lg uppercase tracking-widest font-light opacity-0 transition-opacity duration-300">
+                Paused
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls Wrapper (Bottom) -->
+    <div id="controls-wrapper" class="absolute bottom-8 left-0 right-0 px-4 flex flex-col items-center gap-6 z-50">
+        
+        <!-- Quick Presets -->
+        <div class="flex gap-2 overflow-x-auto max-w-full hide-scrollbar p-1">
+            <button onclick="setTimer(1)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">1分</button>
+            <button onclick="setTimer(3)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">3分</button>
+            <button onclick="setTimer(5)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">5分</button>
+            <button onclick="setTimer(10)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">10分</button>
+            <button onclick="setTimer(15)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">15分</button>
+            <button onclick="setTimer(25)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">25分</button>
+            <button onclick="setTimer(30)" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-sm font-medium transition active:scale-95">30分</button>
+        </div>
+
+        <!-- Main Controls -->
+        <div class="flex items-center gap-4 bg-zinc-900/90 backdrop-blur-md p-3 rounded-2xl border border-zinc-800 shadow-2xl">
+            
+            <!-- Custom Input -->
+            <div class="flex items-center gap-1 border-r border-zinc-700 pr-4 mr-1">
+                <input id="custom-min" type="number" placeholder="分" min="0" max="999" class="w-10 bg-transparent text-center border-b border-zinc-600 focus:border-green-500 outline-none text-white text-lg font-mono placeholder-zinc-600">
+                <span class="text-zinc-500 pb-1">:</span>
+                <input id="custom-sec" type="number" placeholder="秒" min="0" max="59" class="w-10 bg-transparent text-center border-b border-zinc-600 focus:border-green-500 outline-none text-white text-lg font-mono placeholder-zinc-600">
+                <button onclick="setCustomTimer()" class="text-zinc-400 hover:text-white transition ml-1">
+                    <i data-lucide="check" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Play/Pause -->
+            <button id="toggle-btn" onclick="toggleTimer()" class="w-12 h-12 flex items-center justify-center bg-green-600 hover:bg-green-500 text-white rounded-full transition shadow-lg shadow-green-500/20 active:scale-95">
+                <i data-lucide="play" class="w-6 h-6 ml-1"></i>
+            </button>
+
+            <!-- Reset -->
+            <button onclick="resetTimer()" class="w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Settings / Fullscreen -->
+             <div class="h-6 w-px bg-zinc-700 mx-1"></div>
+            
+            <button onclick="toggleFullscreen()" class="w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition" title="フルスクリーン">
+                <i data-lucide="maximize" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Init Icons
+        lucide.createIcons();
+
+        // Constants & State
+        const CIRCUMFERENCE = 2 * Math.PI * 45; // r=45
+        let totalTime = 5 * 60; // seconds
+        let timeLeft = totalTime;
+        let timerInterval = null;
+        let isRunning = false;
+        let initialTime = totalTime;
+
+        // Elements
+        const timerDisplay = document.getElementById('timer-display');
+        const progressRing = document.getElementById('progress-ring');
+        const toggleBtn = document.getElementById('toggle-btn');
+        const statusText = document.getElementById('status-text');
+        const customMinInput = document.getElementById('custom-min');
+        const customSecInput = document.getElementById('custom-sec');
+        
+        // Setup SVG Ring
+        progressRing.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
+        progressRing.style.strokeDashoffset = 0;
+
+        // Formatting Time (MM:SS or HH:MM:SS if needed, kept simple MM:SS for now)
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            
+            // Should we show hours? If minutes > 99, layout might break, but let's keep it simple
+            const mStr = m < 10 ? `0${m}` : m;
+            const sStr = s < 10 ? `0${s}` : s;
+            return `${mStr}:${sStr}`;
+        }
+
+        function updateDisplay() {
+            // Text Update
+            timerDisplay.textContent = formatTime(timeLeft);
+
+            // Ring Update
+            const offset = CIRCUMFERENCE - (timeLeft / initialTime) * CIRCUMFERENCE;
+            progressRing.style.strokeDashoffset = offset;
+
+            // Visual Colors
+            if (timeLeft === 0) {
+                progressRing.style.stroke = '#ef4444'; // Red
+                timerDisplay.classList.add('text-red-500');
+                timerDisplay.classList.add('blink');
+                statusText.textContent = "TIME'S UP";
+                statusText.classList.remove('opacity-0');
+                statusText.classList.add('text-red-500');
+            } else if (timeLeft <= 60 && timeLeft > 0) {
+                 progressRing.style.stroke = '#f59e0b'; // Amber/Orange
+                 timerDisplay.classList.remove('text-red-500', 'blink');
+                 statusText.classList.add('opacity-0');
+            } else {
+                progressRing.style.stroke = '#22c55e'; // Green
+                timerDisplay.classList.remove('text-red-500', 'blink');
+                statusText.classList.add('opacity-0');
+            }
+        }
+
+        // Timer Logic
+        function startTimer() {
+            if (isRunning) return;
+            if (timeLeft <= 0) {
+                resetTimer(); // Reset if trying to start from 0
+                return;
+            }
+
+            isRunning = true;
+            updateToggleIcon();
+            statusText.classList.add('opacity-0');
+
+            // Accurate timing using Date.now()
+            const endTime = Date.now() + (timeLeft * 1000);
+
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                const secondsLeft = Math.ceil((endTime - now) / 1000);
+
+                if (secondsLeft <= 0) {
+                    timeLeft = 0;
+                    stopTimer(false); // Stop loop, but keep "running" state logically finished
+                    isRunning = false; // Actually stop running state
+                    updateToggleIcon();
+                    updateDisplay();
+                    // Optional: Play sound here
+                } else {
+                    timeLeft = secondsLeft;
+                    updateDisplay();
+                }
+            }, 100);
+        }
+
+        function stopTimer(manual = true) {
+            clearInterval(timerInterval);
+            isRunning = false;
+            updateToggleIcon();
+            
+            if (manual && timeLeft > 0) {
+                statusText.textContent = "PAUSED";
+                statusText.classList.remove('opacity-0');
+                statusText.classList.remove('text-red-500');
+                statusText.classList.add('text-zinc-500');
+            }
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                stopTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        function resetTimer() {
+            stopTimer(false); // Stop without "Paused" text
+            timeLeft = initialTime;
+            statusText.classList.add('opacity-0');
+            timerDisplay.classList.remove('text-red-500', 'blink');
+            progressRing.style.stroke = '#22c55e'; // Green
+            updateDisplay();
+        }
+
+        function setTimer(minutes) {
+            stopTimer(false);
+            initialTime = minutes * 60;
+            timeLeft = initialTime;
+            updateDisplay();
+        }
+
+        function setCustomTimer() {
+            const min = parseInt(customMinInput.value) || 0;
+            const sec = parseInt(customSecInput.value) || 0;
+            
+            if (min > 0 || sec > 0) {
+                stopTimer(false);
+                initialTime = (min * 60) + sec;
+                timeLeft = initialTime;
+                updateDisplay();
+                customMinInput.value = '';
+                customSecInput.value = '';
+            }
+        }
+        
+        // Handle Enter key in inputs
+        function handleEnter(e) {
+            if (e.key === 'Enter') {
+                setCustomTimer();
+            }
+        }
+        customMinInput.addEventListener('keypress', handleEnter);
+        customSecInput.addEventListener('keypress', handleEnter);
+
+        // UI Helpers
+        function updateToggleIcon() {
+            // Re-render the icon based on state
+            toggleBtn.innerHTML = isRunning 
+                ? '<i data-lucide="pause" class="w-6 h-6"></i>' 
+                : '<i data-lucide="play" class="w-6 h-6 ml-1"></i>';
+            lucide.createIcons();
+            
+            if (isRunning) {
+                toggleBtn.classList.remove('bg-green-600', 'hover:bg-green-500');
+                toggleBtn.classList.add('bg-zinc-700', 'hover:bg-zinc-600');
+            } else {
+                toggleBtn.classList.add('bg-green-600', 'hover:bg-green-500');
+                toggleBtn.classList.remove('bg-zinc-700', 'hover:bg-zinc-600');
+            }
+        }
+
+        // Fullscreen Logic
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch((e) => {
+                    console.error(e);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Auto-hide controls
+        let idleTimeout;
+        const body = document.body;
+
+        function resetIdleTimer() {
+            body.classList.remove('idle');
+            clearTimeout(idleTimeout);
+            idleTimeout = setTimeout(() => {
+                // Only hide if running
+                if (isRunning) {
+                    body.classList.add('idle');
+                }
+            }, 3000);
+        }
+
+        window.addEventListener('mousemove', resetIdleTimer);
+        window.addEventListener('click', resetIdleTimer);
+        window.addEventListener('keydown', resetIdleTimer);
+        window.addEventListener('touchstart', resetIdleTimer);
+
+        // Initialize
+        updateDisplay();
+        resetIdleTimer();
+
+    </script>
+</body>
+</html>
