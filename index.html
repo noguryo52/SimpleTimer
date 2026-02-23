@@ -171,6 +171,11 @@
             <!-- Settings / Fullscreen -->
              <div class="h-6 w-px bg-zinc-700 mx-1"></div>
             
+             <!-- Sound Toggle -->
+             <button id="sound-toggle-btn" onclick="toggleSound()" class="w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition" title="サウンド">
+                 <i data-lucide="volume-2" class="w-5 h-5"></i>
+             </button>
+
              <!-- Color Picker -->
              <div class="relative flex items-center justify-center" title="カラー変更">
                 <input type="color" id="theme-color-picker" value="#22c55e" onchange="updateTheme(this.value)" oninput="updateTheme(this.value)">
@@ -194,8 +199,10 @@
         let isRunning = false;
         let initialTime = totalTime;
         
-        // Theme State
+        // Theme & Sound State
         let currentThemeColor = '#22c55e';
+        let isMuted = false;
+        let audioCtx = null;
 
         // Elements
         const timerDisplay = document.getElementById('timer-display');
@@ -204,6 +211,7 @@
         const statusText = document.getElementById('status-text');
         const customMinInput = document.getElementById('custom-min');
         const customSecInput = document.getElementById('custom-sec');
+        const soundToggleBtn = document.getElementById('sound-toggle-btn');
         
         // Setup SVG Ring
         progressRing.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
@@ -310,7 +318,7 @@
                     isRunning = false; // Actually stop running state
                     updateToggleIcon();
                     updateDisplay();
-                    // Optional: Play sound here
+                    playAlarm(); // チャイム音を再生
                 } else {
                     timeLeft = secondsLeft;
                     updateDisplay();
@@ -332,6 +340,7 @@
         }
 
         function toggleTimer() {
+            initAudio(); // ユーザー操作時にAudioContextを初期化（ブラウザの自動再生ブロック対策）
             if (isRunning) {
                 stopTimer();
             } else {
@@ -377,6 +386,58 @@
         }
         customMinInput.addEventListener('keypress', handleEnter);
         customSecInput.addEventListener('keypress', handleEnter);
+
+        // Audio Generation (チャイム音の生成)
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playAlarm() {
+            if (isMuted) return;
+            initAudio();
+
+            // 指定した周波数の音を鳴らす関数
+            const playNote = (frequency, startTime, duration) => {
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                oscillator.type = 'sine'; // サイン波（柔らかい音）
+                oscillator.frequency.value = frequency;
+
+                // 音の立ち上がりと減衰（プツッというノイズを防ぐ）
+                gainNode.gain.setValueAtTime(0, audioCtx.currentTime + startTime);
+                gainNode.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + startTime + 0.05);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + startTime + duration);
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                oscillator.start(audioCtx.currentTime + startTime);
+                oscillator.stop(audioCtx.currentTime + startTime + duration);
+            };
+
+            // 上品な3連和音のチャイム（C6, E6, G6）を3回繰り返し（約5秒間）鳴らす
+            for (let i = 0; i < 3; i++) {
+                const offset = i * 1.5; // 1.5秒間隔で繰り返す
+                playNote(1046.50, offset, 0.4);         // ド
+                playNote(1318.51, offset + 0.2, 0.4);   // ミ
+                playNote(1567.98, offset + 0.4, 0.8);   // ソ（少し長めに余韻を残す）
+            }
+        }
+
+        // ミュートの切り替え
+        function toggleSound() {
+            isMuted = !isMuted;
+            soundToggleBtn.innerHTML = isMuted 
+                ? '<i data-lucide="volume-x" class="w-5 h-5 text-red-400"></i>' 
+                : '<i data-lucide="volume-2" class="w-5 h-5"></i>';
+            lucide.createIcons();
+        }
 
         // UI Helpers
         function updateToggleIcon() {
